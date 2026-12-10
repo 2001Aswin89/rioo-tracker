@@ -1,0 +1,170 @@
+import "server-only";
+import { connection } from "next/server";
+import seed from "@/data/seed.json";
+import { addDays, monthOf, todayISO } from "./dates";
+import type { Client, NewPost, Post, PostPatch, ReminderKind, Status, TeamMember } from "./types";
+
+/*
+  DATA STORE
+  - With SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY set: Supabase Postgres through its REST API (PostgREST).
+    The service key never leaves the server (no NEXT_PUBLIC_ prefix), and RLS blocks the public key entirely.
+  - Without them: an in-memory demo store seeded from src/data/seed.json, so the app runs locally
+    with zero setup. Changes last until the dev server restarts.
+*/
+
+type Store = {
+  getClient(): Promise<Client>;
+  getClientByToken(token: string): Promise<Client | null>;
+  listTeam(): Promise<TeamMember[]>;
+  listPosts(clientId: string, month?: string): Promise<Post[]>;
+  getPost(id: number): Promise<Post | null>;
+  createPost(p: NewPost): Promise<Post>;
+  updatePost(id: number, patch: PostPatch): Promise<Post>;
+  logEvent(postId: number, from: Status | null, to: Status): Promise<void>;
+  remindersSentOn(day: string): Promise<{ post_id: number; kind: ReminderKind }[]>;
+  markReminders(rows: { post_id: number; kind: ReminderKind; sent_on: string }[]): Promise<void>;
+};
+
+export const usingSupabase = () => Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
+
+// ---------------------------------------------------------------- Supabase (PostgREST)
+async function rest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const base = process.env.SUPABASE_URL!.replace(/\/$/, "");
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+  const res = await fetch(`${base}/rest/v1/${path}`, {
+    ...init,
+    cache: "no-store",
+    signal: AbortSignal.timeout(10_000),
+    headers: {
+      apikey: key,
+      Authorization: `Bearer ${key}`,
+      "Content-Type": "application/json",
+      Accept: "application/json",
+      ...init.headers,
+    },
+  });
+  if (!res.ok) throw new Error(`Supabase ${res.status}: ${await res.text()}`);
+  return (res.status === 204 ? null : await res.json()) as T;
+}
+
+const POST_COLS =
+  "select=id,client_id,month,type,title,brief,owner_id,due_date,go_live_date,status,status_changed_at";
+
+const supabaseStore: Store = {
+  async getClient() {
+    const rows = await rest<Client[]>("clients?select=*&order=created_at.asc&limit=1");
+    if (!rows[0]) throw new Error("No client found. Run supabase/seed.sql first.");
+    return rows[0];
+  },
+  async getClientByToken(token) {
+    const rows = await rest<Client[]>(`clients?select=*&share_token=eq.${encodeURIComponent(token)}&limit=1`);
+    return rows[0] ?? null;
+  },
+  listTeam: () => rest<TeamMember[]>("team_members?select=id,name,role,email,slack_user_id&order=name.asc"),
+  listPosts: (clientId, month) =>
+    rest<Post[]>(
+      `posts?${POST_COLS}&client_id=eq.${encodeURIComponent(clientId)}${month ? `&month=eq.${month}` : ""}&order=due_date.asc,id.asc`,
+    ),
+  async getPost(id) {
+    const rows = await rest<Post[]>(`posts?${POST_COLS}&id=eq.${id}`);
+    return rows[0] ?? null;
+  },
+  async createPost(p) {
+    const rows = await rest<Post[]>(`posts?${POST_COLS}`, {
+      method: "POST",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify(p),
+    });
+    return rows[0];
+  },
+  async updatePost(id, patch) {
+    const rows = await rest<Post[]>(`posts?${POST_COLS}&id=eq.${id}`, {
+      method: "PATCH",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify(patch.status ? { ...patch, status_changed_at: new Date().toISOString() } : patch),
+    });
+    if (!rows[0]) throw new Error(`Post ${id} not found`);
+    return rows[0];
+  },
+  async logEvent(postId, from, to) {
+    await rest("post_events", {
+      method: "POST",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({ post_id: postId, from_status: from, to_status: to }),
+    });
+  },
+  remindersSentOn: (day) => rest(`reminders_sent?select=post_id,kind&sent_on=eq.${day}`),
+  async markReminders(rows) {
+    if (!rows.length) return;
+    await rest("reminders_sent", {
+      method: "POST",
+      headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
+      body: JSON.stringify(rows),
+    });
+  },
+};
+
+// ---------------------------------------------------------------- In-memory demo store
+type Memory = { client: Client; team: TeamMember[]; posts: Post[]; nextId: number; reminders: { post_id: number; kind: ReminderKind; sent_on: string }[] };
+
+function seedMemory(): Memory {
+  const today = todayISO();
+  const now = Date.now();
+  const posts: Post[] = seed.posts.map((p) => ({
+    id: p.id,
+    client_id: seed.client.id,
+    month: monthOf(today),
+    type: p.type as Post["type"],
+    title: p.title,
+    brief: "",
+    owner_id: p.owner_id,
+    due_date: addDays(today, p.due),
+    go_live_date: addDays(today, p.go_live),
+    status: p.status as Status,
+    status_changed_at: new Date(now + p.changed * 86_400_000).toISOString(),
+  }));
+  return { client: seed.client, team: seed.team, posts, nextId: posts.length + 1, reminders: [] };
+}
+
+// kept on globalThis so it survives hot reloads in dev
+const g = globalThis as unknown as { __riooMemory?: Memory };
+const mem = () => (g.__riooMemory ??= seedMemory());
+
+const memoryStore: Store = {
+  getClient: async () => mem().client,
+  getClientByToken: async (token) => (mem().client.share_token === token ? mem().client : null),
+  listTeam: async () => [...mem().team].sort((a, b) => a.name.localeCompare(b.name)),
+  listPosts: async (clientId, month) =>
+    mem()
+      .posts.filter((p) => p.client_id === clientId && (!month || p.month === month))
+      .sort((a, b) => a.due_date.localeCompare(b.due_date) || a.id - b.id)
+      .map((p) => ({ ...p })),
+  getPost: async (id) => {
+    const p = mem().posts.find((x) => x.id === id);
+    return p ? { ...p } : null;
+  },
+  createPost: async (n) => {
+    const p: Post = { ...n, id: mem().nextId++, brief: "", status: "Idea", status_changed_at: new Date().toISOString() };
+    mem().posts.push(p);
+    return { ...p };
+  },
+  updatePost: async (id, patch) => {
+    const p = mem().posts.find((x) => x.id === id);
+    if (!p) throw new Error(`Post ${id} not found`);
+    Object.assign(p, patch, patch.status ? { status_changed_at: new Date().toISOString() } : {});
+    return { ...p };
+  },
+  logEvent: async () => {},
+  remindersSentOn: async (day) => mem().reminders.filter((r) => r.sent_on === day),
+  markReminders: async (rows) => {
+    for (const r of rows)
+      if (!mem().reminders.some((x) => x.post_id === r.post_id && x.kind === r.kind && x.sent_on === r.sent_on))
+        mem().reminders.push(r);
+  },
+};
+
+/** Every read happens at request time (never baked in at build), then goes to the right store. */
+export async function db(): Promise<Store> {
+  await connection();
+  return usingSupabase() ? supabaseStore : memoryStore;
+}

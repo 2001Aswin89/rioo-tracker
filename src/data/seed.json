@@ -1,0 +1,28 @@
+{
+  "_note": "Demo data. Dates are offsets in days from today (India time), so the demo always shows a mix of on-track, at-risk and late posts. Used by the local demo store and by scripts/make-seed.mjs.",
+  "client": {
+    "id": "kaapi-collective",
+    "name": "Kaapi Collective",
+    "contact_name": "Rhea",
+    "contact_email": "rhea@example.com",
+    "share_token": "kc-7f3a9d2e41b84c6f9a0e5d1b2c8f6a47",
+    "reels_per_month": 4,
+    "statics_per_month": 4
+  },
+  "team": [
+    { "id": "meera", "name": "Meera", "role": "Brand manager", "email": "meera@example.com", "slack_user_id": null },
+    { "id": "arjun", "name": "Arjun", "role": "Copywriter", "email": "arjun@example.com", "slack_user_id": null },
+    { "id": "nikhil", "name": "Nikhil", "role": "Designer", "email": "nikhil@example.com", "slack_user_id": null },
+    { "id": "sana", "name": "Sana", "role": "Video editor", "email": "sana@example.com", "slack_user_id": null }
+  ],
+  "posts": [
+    { "id": 1, "type": "reel", "title": "Monsoon menu teaser", "owner_id": "sana", "status": "Live", "due": -6, "go_live": -4, "changed": -4 },
+    { "id": 2, "type": "static", "title": "Cold brew launch poster", "owner_id": "nikhil", "status": "Live", "due": -5, "go_live": -3, "changed": -3 },
+    { "id": 3, "type": "reel", "title": "A day with our barista", "owner_id": "sana", "status": "Client review", "due": -1, "go_live": 2, "changed": -3 },
+    { "id": 4, "type": "static", "title": "Weekend offer carousel", "owner_id": "nikhil", "status": "Approved", "due": 0, "go_live": 1, "changed": -1 },
+    { "id": 5, "type": "reel", "title": "Behind the roast", "owner_id": "sana", "status": "Edit", "due": 1, "go_live": 4, "changed": -2 },
+    { "id": 6, "type": "static", "title": "Customer quote card", "owner_id": "nikhil", "status": "Edit", "due": -2, "go_live": 3, "changed": -4 },
+    { "id": 7, "type": "reel", "title": "Christmas gifting guide", "owner_id": "arjun", "status": "Script", "due": 6, "go_live": 9, "changed": -1 },
+    { "id": 8, "type": "static", "title": "Year-end thank you note", "owner_id": "meera", "status": "Idea", "due": 10, "go_live": 13, "changed": 0 }
+  ]
+}
