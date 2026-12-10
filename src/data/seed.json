@@ -10,19 +10,123 @@
     "statics_per_month": 4
   },
   "team": [
-    { "id": "meera", "name": "Meera", "role": "Brand manager", "email": "meera@example.com", "slack_user_id": null },
-    { "id": "arjun", "name": "Arjun", "role": "Copywriter", "email": "arjun@example.com", "slack_user_id": null },
-    { "id": "nikhil", "name": "Nikhil", "role": "Designer", "email": "nikhil@example.com", "slack_user_id": null },
-    { "id": "sana", "name": "Sana", "role": "Video editor", "email": "sana@example.com", "slack_user_id": null }
+    {
+      "id": "meera",
+      "name": "Meera",
+      "role": "Brand manager",
+      "email": "meera@example.com",
+      "slack_user_id": null
+    },
+    {
+      "id": "arjun",
+      "name": "Arjun",
+      "role": "Copywriter",
+      "email": "arjun@example.com",
+      "slack_user_id": null
+    },
+    {
+      "id": "nikhil",
+      "name": "Nikhil",
+      "role": "Designer",
+      "email": "nikhil@example.com",
+      "slack_user_id": null
+    },
+    {
+      "id": "sana",
+      "name": "Sana",
+      "role": "Video editor",
+      "email": "sana@example.com",
+      "slack_user_id": null
+    }
   ],
   "posts": [
-    { "id": 1, "type": "reel", "title": "Monsoon menu teaser", "owner_id": "sana", "status": "Live", "due": -6, "go_live": -4, "changed": -4 },
-    { "id": 2, "type": "static", "title": "Cold brew launch poster", "owner_id": "nikhil", "status": "Live", "due": -5, "go_live": -3, "changed": -3 },
-    { "id": 3, "type": "reel", "title": "A day with our barista", "owner_id": "sana", "status": "Client review", "due": -1, "go_live": 2, "changed": -3 },
-    { "id": 4, "type": "static", "title": "Weekend offer carousel", "owner_id": "nikhil", "status": "Approved", "due": 0, "go_live": 1, "changed": -1 },
-    { "id": 5, "type": "reel", "title": "Behind the roast", "owner_id": "sana", "status": "Edit", "due": 1, "go_live": 4, "changed": -2 },
-    { "id": 6, "type": "static", "title": "Customer quote card", "owner_id": "nikhil", "status": "Edit", "due": -2, "go_live": 3, "changed": -4 },
-    { "id": 7, "type": "reel", "title": "Christmas gifting guide", "owner_id": "arjun", "status": "Script", "due": 6, "go_live": 9, "changed": -1 },
-    { "id": 8, "type": "static", "title": "Year-end thank you note", "owner_id": "meera", "status": "Idea", "due": 10, "go_live": 13, "changed": 0 }
+    {
+      "id": 1,
+      "type": "reel",
+      "title": "Monsoon menu teaser",
+      "brief": "15s teaser for the monsoon menu. Steam, rain on the window, the new filter-coffee float. End card: 'Back for the season'.",
+      "owner_id": "sana",
+      "status": "Live",
+      "due": -6,
+      "go_live": -4,
+      "changed": -4
+    },
+    {
+      "id": 2,
+      "type": "static",
+      "title": "Cold brew launch poster",
+      "brief": "Launch poster for the bottled cold brew. Product on ice, price and 'Now at all three outlets'. Feed + story sizes.",
+      "owner_id": "nikhil",
+      "status": "Live",
+      "due": -5,
+      "go_live": -3,
+      "changed": -3
+    },
+    {
+      "id": 3,
+      "type": "reel",
+      "title": "A day with our barista",
+      "brief": "A day in the life of Ravi, head barista: 6 am opening, latte art, regulars. 30–40s, warm and unhurried. Rhea to confirm Ravi's sign-off.",
+      "owner_id": "sana",
+      "status": "Client review",
+      "due": -1,
+      "go_live": 2,
+      "changed": -3
+    },
+    {
+      "id": 4,
+      "type": "static",
+      "title": "Weekend offer carousel",
+      "brief": "3-slide carousel for the weekend offer: buy any two coffees, get a filter coffee free. Sat–Sun only. Terms on slide 3.",
+      "owner_id": "nikhil",
+      "status": "Approved",
+      "due": 0,
+      "go_live": 1,
+      "changed": -1
+    },
+    {
+      "id": 5,
+      "type": "reel",
+      "title": "Behind the roast",
+      "brief": "The roasting process at the Chikmagalur partner estate. Use the B-roll from last month's shoot. Voiceover from the roaster.",
+      "owner_id": "sana",
+      "status": "Edit",
+      "due": 1,
+      "go_live": 4,
+      "changed": -2
+    },
+    {
+      "id": 6,
+      "type": "static",
+      "title": "Customer quote card",
+      "brief": "Quote card from a regular, Anjali: 'The only place that remembers my order'. Use the brand photo of her table.",
+      "owner_id": "nikhil",
+      "status": "Edit",
+      "due": -2,
+      "go_live": 3,
+      "changed": -4
+    },
+    {
+      "id": 7,
+      "type": "reel",
+      "title": "Christmas gifting guide",
+      "brief": "Gift boxes for Christmas: three price points, what's in each, how to order on WhatsApp. Script first, shoot on the 15th.",
+      "owner_id": "arjun",
+      "status": "Script",
+      "due": 6,
+      "go_live": 9,
+      "changed": -1
+    },
+    {
+      "id": 8,
+      "type": "static",
+      "title": "Year-end thank you note",
+      "brief": "Year-end thank-you note to customers with a small stat: cups served this year. Warm, short, no offer.",
+      "owner_id": "meera",
+      "status": "Idea",
+      "due": 10,
+      "go_live": 13,
+      "changed": 0
+    }
   ]
 }

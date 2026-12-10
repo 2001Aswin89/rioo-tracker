@@ -16,15 +16,54 @@ on conflict (id) do update set name = excluded.name, role = excluded.role, email
 
 delete from public.posts where client_id = 'kaapi-collective';
 
-insert into public.posts (id, client_id, month, type, title, owner_id, due_date, go_live_date, status, status_changed_at) values
-  (1, 'kaapi-collective', date_trunc('month', (now() at time zone 'Asia/Kolkata')::date)::date, 'reel', 'Monsoon menu teaser', 'sana', (now() at time zone 'Asia/Kolkata')::date + -6, (now() at time zone 'Asia/Kolkata')::date + -4, 'Live', now() + interval '-4 days'),
-  (2, 'kaapi-collective', date_trunc('month', (now() at time zone 'Asia/Kolkata')::date)::date, 'static', 'Cold brew launch poster', 'nikhil', (now() at time zone 'Asia/Kolkata')::date + -5, (now() at time zone 'Asia/Kolkata')::date + -3, 'Live', now() + interval '-3 days'),
-  (3, 'kaapi-collective', date_trunc('month', (now() at time zone 'Asia/Kolkata')::date)::date, 'reel', 'A day with our barista', 'sana', (now() at time zone 'Asia/Kolkata')::date + -1, (now() at time zone 'Asia/Kolkata')::date + 2, 'Client review', now() + interval '-3 days'),
-  (4, 'kaapi-collective', date_trunc('month', (now() at time zone 'Asia/Kolkata')::date)::date, 'static', 'Weekend offer carousel', 'nikhil', (now() at time zone 'Asia/Kolkata')::date + 0, (now() at time zone 'Asia/Kolkata')::date + 1, 'Approved', now() + interval '-1 days'),
-  (5, 'kaapi-collective', date_trunc('month', (now() at time zone 'Asia/Kolkata')::date)::date, 'reel', 'Behind the roast', 'sana', (now() at time zone 'Asia/Kolkata')::date + 1, (now() at time zone 'Asia/Kolkata')::date + 4, 'Edit', now() + interval '-2 days'),
-  (6, 'kaapi-collective', date_trunc('month', (now() at time zone 'Asia/Kolkata')::date)::date, 'static', 'Customer quote card', 'nikhil', (now() at time zone 'Asia/Kolkata')::date + -2, (now() at time zone 'Asia/Kolkata')::date + 3, 'Edit', now() + interval '-4 days'),
-  (7, 'kaapi-collective', date_trunc('month', (now() at time zone 'Asia/Kolkata')::date)::date, 'reel', 'Christmas gifting guide', 'arjun', (now() at time zone 'Asia/Kolkata')::date + 6, (now() at time zone 'Asia/Kolkata')::date + 9, 'Script', now() + interval '-1 days'),
-  (8, 'kaapi-collective', date_trunc('month', (now() at time zone 'Asia/Kolkata')::date)::date, 'static', 'Year-end thank you note', 'meera', (now() at time zone 'Asia/Kolkata')::date + 10, (now() at time zone 'Asia/Kolkata')::date + 13, 'Idea', now() + interval '0 days');
+insert into public.posts (id, client_id, month, type, title, brief, owner_id, due_date, go_live_date, status, status_changed_at) values
+  (1, 'kaapi-collective', date_trunc('month', (now() at time zone 'Asia/Kolkata')::date)::date, 'reel', 'Monsoon menu teaser', '15s teaser for the monsoon menu. Steam, rain on the window, the new filter-coffee float. End card: ''Back for the season''.', 'sana', (now() at time zone 'Asia/Kolkata')::date + -6, (now() at time zone 'Asia/Kolkata')::date + -4, 'Live', now() + interval '-4 days'),
+  (2, 'kaapi-collective', date_trunc('month', (now() at time zone 'Asia/Kolkata')::date)::date, 'static', 'Cold brew launch poster', 'Launch poster for the bottled cold brew. Product on ice, price and ''Now at all three outlets''. Feed + story sizes.', 'nikhil', (now() at time zone 'Asia/Kolkata')::date + -5, (now() at time zone 'Asia/Kolkata')::date + -3, 'Live', now() + interval '-3 days'),
+  (3, 'kaapi-collective', date_trunc('month', (now() at time zone 'Asia/Kolkata')::date)::date, 'reel', 'A day with our barista', 'A day in the life of Ravi, head barista: 6 am opening, latte art, regulars. 30–40s, warm and unhurried. Rhea to confirm Ravi''s sign-off.', 'sana', (now() at time zone 'Asia/Kolkata')::date + -1, (now() at time zone 'Asia/Kolkata')::date + 2, 'Client review', now() + interval '-3 days'),
+  (4, 'kaapi-collective', date_trunc('month', (now() at time zone 'Asia/Kolkata')::date)::date, 'static', 'Weekend offer carousel', '3-slide carousel for the weekend offer: buy any two coffees, get a filter coffee free. Sat–Sun only. Terms on slide 3.', 'nikhil', (now() at time zone 'Asia/Kolkata')::date + 0, (now() at time zone 'Asia/Kolkata')::date + 1, 'Approved', now() + interval '-1 days'),
+  (5, 'kaapi-collective', date_trunc('month', (now() at time zone 'Asia/Kolkata')::date)::date, 'reel', 'Behind the roast', 'The roasting process at the Chikmagalur partner estate. Use the B-roll from last month''s shoot. Voiceover from the roaster.', 'sana', (now() at time zone 'Asia/Kolkata')::date + 1, (now() at time zone 'Asia/Kolkata')::date + 4, 'Edit', now() + interval '-2 days'),
+  (6, 'kaapi-collective', date_trunc('month', (now() at time zone 'Asia/Kolkata')::date)::date, 'static', 'Customer quote card', 'Quote card from a regular, Anjali: ''The only place that remembers my order''. Use the brand photo of her table.', 'nikhil', (now() at time zone 'Asia/Kolkata')::date + -2, (now() at time zone 'Asia/Kolkata')::date + 3, 'Edit', now() + interval '-4 days'),
+  (7, 'kaapi-collective', date_trunc('month', (now() at time zone 'Asia/Kolkata')::date)::date, 'reel', 'Christmas gifting guide', 'Gift boxes for Christmas: three price points, what''s in each, how to order on WhatsApp. Script first, shoot on the 15th.', 'arjun', (now() at time zone 'Asia/Kolkata')::date + 6, (now() at time zone 'Asia/Kolkata')::date + 9, 'Script', now() + interval '-1 days'),
+  (8, 'kaapi-collective', date_trunc('month', (now() at time zone 'Asia/Kolkata')::date)::date, 'static', 'Year-end thank you note', 'Year-end thank-you note to customers with a small stat: cups served this year. Warm, short, no offer.', 'meera', (now() at time zone 'Asia/Kolkata')::date + 10, (now() at time zone 'Asia/Kolkata')::date + 13, 'Idea', now() + interval '0 days');
+
+-- status history: each post walked from Idea to its current stage, one step every two days
+insert into public.post_events (post_id, from_status, to_status, changed_at) values
+  (1, null, 'Idea', now() + interval '-16 days'),
+  (1, 'Idea', 'Script', now() + interval '-14 days'),
+  (1, 'Script', 'Shoot', now() + interval '-12 days'),
+  (1, 'Shoot', 'Edit', now() + interval '-10 days'),
+  (1, 'Edit', 'Client review', now() + interval '-8 days'),
+  (1, 'Client review', 'Approved', now() + interval '-6 days'),
+  (1, 'Approved', 'Live', now() + interval '-4 days'),
+  (2, null, 'Idea', now() + interval '-15 days'),
+  (2, 'Idea', 'Script', now() + interval '-13 days'),
+  (2, 'Script', 'Shoot', now() + interval '-11 days'),
+  (2, 'Shoot', 'Edit', now() + interval '-9 days'),
+  (2, 'Edit', 'Client review', now() + interval '-7 days'),
+  (2, 'Client review', 'Approved', now() + interval '-5 days'),
+  (2, 'Approved', 'Live', now() + interval '-3 days'),
+  (3, null, 'Idea', now() + interval '-11 days'),
+  (3, 'Idea', 'Script', now() + interval '-9 days'),
+  (3, 'Script', 'Shoot', now() + interval '-7 days'),
+  (3, 'Shoot', 'Edit', now() + interval '-5 days'),
+  (3, 'Edit', 'Client review', now() + interval '-3 days'),
+  (4, null, 'Idea', now() + interval '-11 days'),
+  (4, 'Idea', 'Script', now() + interval '-9 days'),
+  (4, 'Script', 'Shoot', now() + interval '-7 days'),
+  (4, 'Shoot', 'Edit', now() + interval '-5 days'),
+  (4, 'Edit', 'Client review', now() + interval '-3 days'),
+  (4, 'Client review', 'Approved', now() + interval '-1 days'),
+  (5, null, 'Idea', now() + interval '-8 days'),
+  (5, 'Idea', 'Script', now() + interval '-6 days'),
+  (5, 'Script', 'Shoot', now() + interval '-4 days'),
+  (5, 'Shoot', 'Edit', now() + interval '-2 days'),
+  (6, null, 'Idea', now() + interval '-10 days'),
+  (6, 'Idea', 'Script', now() + interval '-8 days'),
+  (6, 'Script', 'Shoot', now() + interval '-6 days'),
+  (6, 'Shoot', 'Edit', now() + interval '-4 days'),
+  (7, null, 'Idea', now() + interval '-3 days'),
+  (7, 'Idea', 'Script', now() + interval '-1 days'),
+  (8, null, 'Idea', now() + interval '0 days');
 
 -- new posts get ids after the demo ones
 select setval(pg_get_serial_sequence('public.posts', 'id'), (select max(id) from public.posts));

@@ -5,8 +5,10 @@ import { AppHeader } from "@/components/AppHeader";
 import { HealthBadge, TypeTag } from "@/components/Badges";
 import { CopyLink } from "@/components/CopyLink";
 import { RetainerBar } from "@/components/RetainerBar";
+import { AutomationCard } from "@/components/AutomationCard";
 import { loadBoard, type Row } from "@/lib/board";
-import { addDays, formatDay, formatWeekday, relativeDay } from "@/lib/dates";
+import { addDays, formatDay, formatWeekday, monthOf, relativeDay } from "@/lib/dates";
+import { trackerHref } from "@/lib/filters";
 
 export const metadata = { title: "Dashboard" };
 
@@ -15,6 +17,8 @@ async function Dashboard({ searchParams }: PageProps<"/">) {
   const { client, rows, today, month } = await loadBoard(typeof m === "string" ? m : undefined);
 
   const open = rows.filter((r) => r.health !== "done");
+  const monthQ = month === monthOf(today) ? null : month.slice(0, 7);
+  const isCurrent = !monthQ;
   const count = (h: Row["health"]) => rows.filter((r) => r.health === h).length;
 
   // "Waiting on": open posts grouped by the person who has to act next, most urgent person first
@@ -42,10 +46,10 @@ async function Dashboard({ searchParams }: PageProps<"/">) {
 
         {/* health counts */}
         <section aria-label="Post health" className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Stat label="Late" value={count("late")} tone="text-late" note="past due and not approved" />
-          <Stat label="At risk" value={count("at_risk")} tone="text-risk" note="due within 2 days, not in review" />
-          <Stat label="On track" value={count("on_track")} tone="text-ok" note="moving to plan" />
-          <Stat label="Live" value={count("done")} tone="text-live" note={`of ${rows.length} posts this month`} />
+          <Stat label="Late" value={count("late")} tone="text-late" note="past due and not approved" href={trackerHref({ month: monthQ, show: "late" })} />
+          <Stat label="At risk" value={count("at_risk")} tone="text-risk" note="due within 2 days, not in review" href={trackerHref({ month: monthQ, show: "at_risk" })} />
+          <Stat label="On track" value={count("on_track")} tone="text-ok" note="moving to plan" href={trackerHref({ month: monthQ, show: "open" })} />
+          <Stat label="Live" value={count("done")} tone="text-live" note={`of ${rows.length} posts this month`} href={trackerHref({ month: monthQ })} />
         </section>
 
         <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
@@ -53,25 +57,37 @@ async function Dashboard({ searchParams }: PageProps<"/">) {
           <section aria-labelledby="waiting-h" className="rounded-2xl border border-line bg-card">
             <div className="flex items-baseline justify-between border-b border-line px-5 py-4">
               <h2 id="waiting-h" className="font-semibold">Waiting on</h2>
-              <Link href={month.slice(0, 7) === today.slice(0, 7) ? "/tracker" : `/tracker?month=${month.slice(0, 7)}`} className="text-sm text-sub underline-offset-4 hover:text-ink hover:underline">
+              <Link href={trackerHref({ month: monthQ })} className="text-sm text-sub underline-offset-4 hover:text-ink hover:underline">
                 Open tracker
               </Link>
             </div>
-            {waiting.length === 0 ? (
+            {rows.length === 0 ? (
+              <div className="px-5 py-8 text-sm">
+                <p className="text-sub">Nothing planned for this month yet.</p>
+                <Link href={trackerHref({ month: monthQ })} className="mt-3 inline-block rounded-lg bg-ink px-3 py-2 font-medium text-white hover:bg-ink/85">
+                  Plan the month
+                </Link>
+              </div>
+            ) : waiting.length === 0 ? (
               <p className="px-5 py-8 text-sm text-sub">Nothing open. Every post this month is live.</p>
             ) : (
               <ul className="divide-y divide-line">
                 {waiting.map(([who, items]) => (
                   <li key={who} className="px-5 py-4">
                     <div className="mb-2 flex items-center gap-2">
-                      <span className="font-medium">{who}</span>
+                      <Link
+                        href={trackerHref({ month: monthQ, show: items[0].waitingOnClient ? "client" : "open", owner: items[0].waitingOnClient ? null : items[0].owner_id })}
+                        className="font-medium underline-offset-4 hover:underline"
+                      >
+                        {who}
+                      </Link>
                       {items[0].waitingOnClient ? <span className="rounded-full bg-canvas px-2 py-0.5 text-xs text-sub">client</span> : null}
                       <span className="text-sm text-sub">· {items.length} {items.length === 1 ? "post" : "posts"}</span>
                     </div>
                     <ul className="space-y-2">
                       {items.map((r) => (
                         <li key={r.id}>
-                          <Link href={`/tracker${month.slice(0, 7) === today.slice(0, 7) ? "" : `?month=${month.slice(0, 7)}`}#post-${r.id}`} className="group flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-2 py-1.5 -mx-2 hover:bg-canvas">
+                          <Link href={`${trackerHref({ month: monthQ })}#post-${r.id}`} className="group flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-2 py-1.5 -mx-2 hover:bg-canvas">
                             <HealthBadge health={r.health} />
                             <TypeTag type={r.type} />
                             <span className="font-medium group-hover:underline underline-offset-4">{r.title}</span>
@@ -130,6 +146,12 @@ async function Dashboard({ searchParams }: PageProps<"/">) {
             </section>
           </div>
         </div>
+
+        {isCurrent ? (
+          <div className="mt-6">
+            <AutomationCard />
+          </div>
+        ) : null}
       </main>
     </>
   );
@@ -139,13 +161,16 @@ function urgency(items: Row[]) {
   return items.filter((r) => r.health === "late").length * 10 + items.filter((r) => r.health === "at_risk").length;
 }
 
-function Stat({ label, value, tone, note }: { label: string; value: number; tone: string; note: string }) {
+function Stat({ label, value, tone, note, href }: { label: string; value: number; tone: string; note: string; href: string }) {
   return (
-    <div className="rounded-2xl border border-line bg-card p-4">
-      <p className="text-sm text-sub">{label}</p>
+    <Link href={href} className="group rounded-2xl border border-line bg-card p-4 transition-colors hover:border-ink/30">
+      <p className="flex items-center justify-between text-sm text-sub">
+        {label}
+        <span aria-hidden className="opacity-0 transition-opacity group-hover:opacity-100">→</span>
+      </p>
       <p className={`mt-1 text-3xl font-semibold tabular-nums ${value ? tone : "text-ink"}`}>{value}</p>
       <p className="mt-1 text-xs text-sub">{note}</p>
-    </div>
+    </Link>
   );
 }
 

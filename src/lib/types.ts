@@ -36,8 +36,11 @@ export type Post = {
   status_changed_at: string; // ISO timestamp
 };
 
-export type PostPatch = Partial<Pick<Post, "title" | "owner_id" | "due_date" | "go_live_date" | "status" | "type">>;
+export type PostPatch = Partial<Pick<Post, "title" | "brief" | "owner_id" | "due_date" | "go_live_date" | "status" | "type">>;
 
-export type NewPost = Pick<Post, "client_id" | "month" | "type" | "title" | "owner_id" | "due_date" | "go_live_date">;
+export type NewPost = Pick<Post, "client_id" | "month" | "type" | "title" | "owner_id" | "due_date" | "go_live_date"> & { brief?: string };
+
+/** One row of a post's status history. from_status is null when the post was created. */
+export type PostEvent = { from_status: Status | null; to_status: Status; changed_at: string };
 
 export type ReminderKind = "late" | "due_soon" | "client_review";
