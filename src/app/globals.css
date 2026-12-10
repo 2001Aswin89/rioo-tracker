@@ -1,26 +1,70 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/*
+  RIOO Tracker tokens. A calm, light working tool: black type like the RIOO site,
+  and colour reserved for meaning (late / at risk / on track / live).
+*/
+@theme {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  --color-ink: #111111;
+  --color-sub: #5f6368;
+  --color-line: #e7e7e4;
+  --color-canvas: #f6f6f3;
+  --color-card: #ffffff;
+
+  --color-late: #c62828;
+  --color-late-bg: #fdecea;
+  --color-risk: #a15c00;
+  --color-risk-bg: #fff3dc;
+  --color-ok: #1e7a46;
+  --color-ok-bg: #e6f4ea;
+  --color-live: #3d4b5c;
+  --color-live-bg: #eceff3;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  color-scheme: light;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* form controls inside the tracker table: quiet until hovered or focused */
+.cell-input {
+  width: 100%;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  padding: 6px 8px;
+  font: inherit;
+  color: inherit;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+.cell-input:hover {
+  border-color: var(--color-line);
+  background: #fff;
+}
+.cell-input:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 1px;
+  background: #fff;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
 }
