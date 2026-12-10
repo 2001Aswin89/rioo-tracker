@@ -44,7 +44,9 @@ async function rest<T>(path: string, init: RequestInit = {}): Promise<T> {
     },
   });
   if (!res.ok) throw new Error(`Supabase ${res.status}: ${await res.text()}`);
-  return (res.status === 204 ? null : await res.json()) as T;
+  // return=minimal inserts answer 201 with an empty body, so parse only when there is text.
+  const text = await res.text();
+  return (text ? JSON.parse(text) : null) as T;
 }
 
 const POST_COLS =
