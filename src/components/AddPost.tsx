@@ -1,16 +1,23 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { createPost, type CreateState } from "@/app/actions";
 import { addDays } from "@/lib/dates";
 import { track } from "@/lib/track";
 import type { TeamMember } from "@/lib/types";
 
 /** Plan a new post for the month. New posts start at Idea. */
-export function AddPost({ team, month, today }: { team: TeamMember[]; month: string; today: string }) {
+type Counts = { reel: number; static: number };
+
+export function AddPost({ team, month, today, planned, quota }: { team: TeamMember[]; month: string; today: string; planned: Counts; quota: Counts }) {
   const [state, action, pending] = useActionState<CreateState, FormData>(createPost, {});
   const form = useRef<HTMLFormElement>(null);
   const lastType = useRef("reel");
+  const [type, setType] = useState<keyof Counts>(planned.reel < quota.reel || planned.static >= quota.static ? "reel" : "static");
+  const next = planned[type] + 1;
+  const over = next > quota[type];
+  // default dates inside the month being viewed, never in the past
+  const monthStart = month > today ? month : today;
 
   useEffect(() => {
     if (!state.ok) return;
@@ -18,10 +25,17 @@ export function AddPost({ team, month, today }: { team: TeamMember[]; month: str
     form.current?.reset();
   }, [state]);
 
+  const label = type === "reel" ? "reel" : "static";
+
   const field = "mt-1 w-full rounded-lg border border-line bg-card px-3 py-2 text-sm";
   return (
     <section aria-labelledby="add-h" className="rounded-2xl border border-line bg-card p-5">
-      <h2 id="add-h" className="font-semibold">Add a post</h2>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="add-h" className="font-semibold">Add a post</h2>
+        <p className={`text-sm ${over ? "text-risk" : "text-sub"}`}>
+          {over ? `Heads up: this would be ${label} ${next} of ${quota[type]}, over the retainer.` : `This will be ${label} ${next} of ${quota[type]}.`}
+        </p>
+      </div>
       <form
         ref={form}
         action={action}
@@ -35,7 +49,7 @@ export function AddPost({ team, month, today }: { team: TeamMember[]; month: str
         </label>
         <label className="text-sm">
           Type
-          <select name="type" className={field} defaultValue="reel">
+          <select name="type" className={field} value={type} onChange={(e) => setType(e.target.value as keyof Counts)}>
             <option value="reel">Reel</option>
             <option value="static">Static</option>
           </select>
@@ -52,11 +66,11 @@ export function AddPost({ team, month, today }: { team: TeamMember[]; month: str
         </label>
         <label className="text-sm">
           Due
-          <input type="date" name="due_date" required defaultValue={addDays(today, 7)} className={field} />
+          <input type="date" name="due_date" required defaultValue={addDays(monthStart, 7)} className={field} />
         </label>
         <label className="text-sm">
           Go-live
-          <input type="date" name="go_live_date" required defaultValue={addDays(today, 10)} className={field} />
+          <input type="date" name="go_live_date" required defaultValue={addDays(monthStart, 10)} className={field} />
         </label>
         <button disabled={pending} className="h-[38px] rounded-lg bg-ink px-4 text-sm font-medium text-white hover:bg-ink/85 disabled:opacity-60">
           {pending ? "Adding…" : "Add post"}

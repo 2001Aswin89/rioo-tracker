@@ -68,3 +68,41 @@ body {
     animation: none !important;
   }
 }
+
+/* details panel: slides in from the right on desktop, up from the bottom on phones */
+.details-panel[open] {
+  animation: sheet-up 0.22s ease-out;
+}
+@media (min-width: 640px) {
+  .details-panel[open] {
+    animation-name: sheet-in;
+  }
+}
+.details-panel {
+  margin-top: auto;
+}
+@media (min-width: 640px) {
+  .details-panel {
+    margin-top: 0;
+  }
+}
+@keyframes sheet-up {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+@keyframes sheet-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}
+
+/* on touch screens there's no hover, so show the fields as fields */
+@media (hover: none) {
+  .cell-input {
+    border-color: var(--color-line);
+    background: #fff;
+  }
+}

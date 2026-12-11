@@ -2,7 +2,7 @@ import "server-only";
 import { connection } from "next/server";
 import seed from "@/data/seed.json";
 import { addDays, monthOf, todayISO } from "./dates";
-import type { Client, NewPost, Post, PostPatch, ReminderKind, Status, TeamMember } from "./types";
+import { STATUSES, type Client, type NewPost, type Post, type PostEvent, type PostPatch, type ReminderKind, type Status, type TeamMember } from "./types";
 
 /*
   DATA STORE
@@ -20,7 +20,9 @@ type Store = {
   getPost(id: number): Promise<Post | null>;
   createPost(p: NewPost): Promise<Post>;
   updatePost(id: number, patch: PostPatch): Promise<Post>;
+  deletePost(id: number): Promise<void>;
   logEvent(postId: number, from: Status | null, to: Status): Promise<void>;
+  listEvents(postId: number): Promise<PostEvent[]>;
   remindersSentOn(day: string): Promise<{ post_id: number; kind: ReminderKind }[]>;
   markReminders(rows: { post_id: number; kind: ReminderKind; sent_on: string }[]): Promise<void>;
 };
@@ -51,6 +53,7 @@ async function rest<T>(path: string, init: RequestInit = {}): Promise<T> {
 
 const POST_COLS =
   "select=id,client_id,month,type,title,brief,owner_id,due_date,go_live_date,status,status_changed_at";
+const EVENT_COLS = "select=from_status,to_status,changed_at";
 
 const supabaseStore: Store = {
   async getClient() {
@@ -88,6 +91,10 @@ const supabaseStore: Store = {
     if (!rows[0]) throw new Error(`Post ${id} not found`);
     return rows[0];
   },
+  async deletePost(id) {
+    await rest(`posts?id=eq.${id}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+  },
+  listEvents: (postId) => rest<PostEvent[]>(`post_events?${EVENT_COLS}&post_id=eq.${postId}&order=changed_at.desc,id.desc&limit=50`),
   async logEvent(postId, from, to) {
     await rest("post_events", {
       method: "POST",
@@ -107,7 +114,14 @@ const supabaseStore: Store = {
 };
 
 // ---------------------------------------------------------------- In-memory demo store
-type Memory = { client: Client; team: TeamMember[]; posts: Post[]; nextId: number; reminders: { post_id: number; kind: ReminderKind; sent_on: string }[] };
+type Memory = {
+  client: Client;
+  team: TeamMember[];
+  posts: Post[];
+  events: (PostEvent & { post_id: number })[];
+  nextId: number;
+  reminders: { post_id: number; kind: ReminderKind; sent_on: string }[];
+};
 
 function seedMemory(): Memory {
   const today = todayISO();
@@ -118,14 +132,27 @@ function seedMemory(): Memory {
     month: monthOf(today),
     type: p.type as Post["type"],
     title: p.title,
-    brief: "",
+    brief: p.brief ?? "",
     owner_id: p.owner_id,
     due_date: addDays(today, p.due),
     go_live_date: addDays(today, p.go_live),
     status: p.status as Status,
     status_changed_at: new Date(now + p.changed * 86_400_000).toISOString(),
   }));
-  return { client: seed.client, team: seed.team, posts, nextId: posts.length + 1, reminders: [] };
+  const events = posts.flatMap((p, i) => seedHistory(p.status, seed.posts[i].changed).map((e) => ({ ...e, post_id: p.id })));
+  return { client: seed.client, team: seed.team, posts, events, nextId: posts.length + 1, reminders: [] };
+}
+
+/**
+  Demo history: the post walked from Idea to its current stage, one step every two days,
+  arriving on its "changed" day. Mirrors the post_events rows that seed.sql writes.
+*/
+export function seedHistory(status: Status, changedDaysAgo: number): PostEvent[] {
+  const last = STATUSES.indexOf(status);
+  const at = (stepsBack: number) => new Date(Date.now() + (changedDaysAgo - stepsBack * 2) * 86_400_000).toISOString();
+  const out: PostEvent[] = [{ from_status: null, to_status: "Idea", changed_at: at(last) }];
+  for (let i = 1; i <= last; i++) out.push({ from_status: STATUSES[i - 1], to_status: STATUSES[i], changed_at: at(last - i) });
+  return out.reverse();
 }
 
 // kept on globalThis so it survives hot reloads in dev
@@ -146,7 +173,7 @@ const memoryStore: Store = {
     return p ? { ...p } : null;
   },
   createPost: async (n) => {
-    const p: Post = { ...n, id: mem().nextId++, brief: "", status: "Idea", status_changed_at: new Date().toISOString() };
+    const p: Post = { ...n, id: mem().nextId++, brief: n.brief ?? "", status: "Idea", status_changed_at: new Date().toISOString() };
     mem().posts.push(p);
     return { ...p };
   },
@@ -156,7 +183,18 @@ const memoryStore: Store = {
     Object.assign(p, patch, patch.status ? { status_changed_at: new Date().toISOString() } : {});
     return { ...p };
   },
-  logEvent: async () => {},
+  deletePost: async (id) => {
+    const m = mem();
+    m.posts = m.posts.filter((p) => p.id !== id);
+    m.events = m.events.filter((e) => e.post_id !== id);
+  },
+  logEvent: async (postId, from, to) => {
+    mem().events.unshift({ post_id: postId, from_status: from, to_status: to, changed_at: new Date().toISOString() });
+  },
+  listEvents: async (postId) =>
+    mem()
+      .events.filter((e) => e.post_id === postId)
+      .map(({ from_status, to_status, changed_at }) => ({ from_status, to_status, changed_at })),
   remindersSentOn: async (day) => mem().reminders.filter((r) => r.sent_on === day),
   markReminders: async (rows) => {
     for (const r of rows)

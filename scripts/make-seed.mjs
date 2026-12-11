@@ -4,6 +4,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 
 const seed = JSON.parse(readFileSync("src/data/seed.json", "utf8"));
+const STATUSES = ["Idea", "Script", "Shoot", "Edit", "Client review", "Approved", "Live"];
 const s = (v) => (v === null || v === undefined ? "null" : `'${String(v).replaceAll("'", "''")}'`);
 const today = "(now() at time zone 'Asia/Kolkata')::date";
 const day = (n) => `${today} + ${n}`;
@@ -25,12 +26,24 @@ on conflict (id) do update set name = excluded.name, role = excluded.role, email
 
 delete from public.posts where client_id = ${s(c.id)};
 
-insert into public.posts (id, client_id, month, type, title, owner_id, due_date, go_live_date, status, status_changed_at) values
+insert into public.posts (id, client_id, month, type, title, brief, owner_id, due_date, go_live_date, status, status_changed_at) values
 ${seed.posts
   .map(
     (p) =>
-      `  (${p.id}, ${s(c.id)}, ${month}, ${s(p.type)}, ${s(p.title)}, ${s(p.owner_id)}, ${day(p.due)}, ${day(p.go_live)}, ${s(p.status)}, now() + interval '${p.changed} days')`,
+      `  (${p.id}, ${s(c.id)}, ${month}, ${s(p.type)}, ${s(p.title)}, ${s(p.brief ?? "")}, ${s(p.owner_id)}, ${day(p.due)}, ${day(p.go_live)}, ${s(p.status)}, now() + interval '${p.changed} days')`,
   )
+  .join(",\n")};
+
+-- status history: each post walked from Idea to its current stage, one step every two days
+insert into public.post_events (post_id, from_status, to_status, changed_at) values
+${seed.posts
+  .flatMap((p) => {
+    const last = STATUSES.indexOf(p.status);
+    const at = (back) => `now() + interval '${p.changed - back * 2} days'`;
+    const rows = [`  (${p.id}, null, 'Idea', ${at(last)})`];
+    for (let i = 1; i <= last; i++) rows.push(`  (${p.id}, ${s(STATUSES[i - 1])}, ${s(STATUSES[i])}, ${at(last - i)})`);
+    return rows;
+  })
   .join(",\n")};
 
 -- new posts get ids after the demo ones
