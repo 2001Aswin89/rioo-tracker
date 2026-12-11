@@ -1,12 +1,14 @@
 "use server";
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
-import { isISODate, monthOf, todayISO } from "@/lib/dates";
+import { addDays, daysBetween, isISODate, monthOf, shiftMonth, todayISO } from "@/lib/dates";
+import { buildDailyReminders } from "@/lib/reminders";
+import { sendSlack } from "@/lib/slack";
 import { SESSION_COOKIE, expectedSession, isTeamSession } from "@/lib/session";
-import { POST_TYPES, STATUSES, type PostPatch, type PostType, type Status } from "@/lib/types";
+import { POST_TYPES, STATUSES, type PostEvent, type PostPatch, type PostType, type Status } from "@/lib/types";
 
 // ---------------------------------------------------------------- auth
 export type LoginState = { error?: string };
@@ -72,6 +74,11 @@ export async function updatePost(id: number, patch: PostPatch): Promise<ActionRe
         clean[k] = patch[k];
       }
     }
+    if (patch.brief !== undefined) {
+      const b = patch.brief.trim();
+      if (b.length > 2000) return { ok: false, error: "Keep the brief under 2,000 characters" };
+      clean.brief = b;
+    }
     if (patch.title !== undefined) {
       const t = patch.title.trim();
       if (!t || t.length > 120) return { ok: false, error: "Title must be 1–120 characters" };
@@ -119,5 +126,99 @@ export async function createPost(_: CreateState, form: FormData): Promise<Create
     return { ok: post.id };
   } catch (e) {
     return { error: e instanceof Error ? e.message : "Something went wrong" };
+  }
+}
+
+export async function deletePost(id: number): Promise<ActionResult> {
+  try {
+    await requireTeam();
+    const store = await db();
+    if (!(await store.getPost(id))) return { ok: false, error: "Post not found" };
+    await store.deletePost(id);
+    refreshAll();
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Something went wrong" };
+  }
+}
+
+/** Status history for the details panel, newest first. */
+export async function getPostHistory(id: number): Promise<{ ok: true; events: PostEvent[] } | { ok: false; error: string }> {
+  try {
+    await requireTeam();
+    return { ok: true, events: await (await db()).listEvents(id) };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Couldn't load the history" };
+  }
+}
+
+/*
+  "Plan this month": fills the retainer's empty slots with Idea posts so the month is never blank.
+  Go-live dates are spread across the days left in the month; each is due (approved) 3 days earlier.
+  New posts go to the brand manager, who hands them out.
+*/
+export async function planMonth(monthParam: string): Promise<ActionResult & { added?: number }> {
+  try {
+    await requireTeam();
+    const store = await db();
+    const client = await store.getClient();
+    const team = await store.listTeam();
+    const today = todayISO();
+    const month = monthOf(isISODate(monthParam) ? monthParam : today);
+    if (month < monthOf(today)) return { ok: false, error: "That month has passed." };
+
+    const posts = await store.listPosts(client.id, month);
+    const need = (["reel", "static"] as const).flatMap((type) => {
+      const quota = type === "reel" ? client.reels_per_month : client.statics_per_month;
+      const have = posts.filter((p) => p.type === type).length;
+      return Array.from({ length: Math.max(0, quota - have) }, (_, i) => ({ type, n: have + i + 1 }));
+    });
+    if (!need.length) return { ok: true, added: 0 };
+
+    // interleave reels and statics so the calendar alternates
+    const reels = need.filter((x) => x.type === "reel");
+    const statics = need.filter((x) => x.type === "static");
+    const order = Array.from({ length: Math.max(reels.length, statics.length) }, (_, i) => [reels[i], statics[i]]).flat().filter(Boolean);
+
+    const lastDay = addDays(shiftMonth(month, 1), -1);
+    const first = [addDays(today, 5), addDays(month, 4)].sort().at(-1)!; // leave room to make it
+    const span = Math.max(0, daysBetween(first, lastDay));
+    const owner = team.find((t) => /brand/i.test(t.role)) ?? team[0];
+
+    for (const [i, slot] of order.entries()) {
+      const goLive = addDays(first, Math.round(((i + 1) * span) / (order.length + 1)));
+      const post = await store.createPost({
+        client_id: client.id,
+        month,
+        type: slot.type,
+        title: `${slot.type === "reel" ? "Reel" : "Static"} ${slot.n}: idea to come`,
+        owner_id: owner.id,
+        due_date: addDays(goLive, -3) < today ? today : addDays(goLive, -3),
+        go_live_date: goLive,
+      });
+      await store.logEvent(post.id, null, post.status);
+    }
+    refreshAll();
+    return { ok: true, added: order.length };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Something went wrong" };
+  }
+}
+
+/** The dashboard's "Send to Slack now": the same morning check the cron sends, skipping posts already reminded today. */
+export async function sendMorningCheck(): Promise<{ ok: true; sent: boolean; note: string } | { ok: false; error: string }> {
+  try {
+    await requireTeam();
+    const h = await headers();
+    const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
+    const { message, marks, counts } = await buildDailyReminders(origin);
+    if (!message) return { ok: true, sent: false, note: "Nothing new to remind today. Everyone's already been told." };
+    if (!(await sendSlack(message))) return { ok: true, sent: false, note: "Slack isn't connected yet (SLACK_WEBHOOK_URL)." };
+    await (await db()).markReminders(marks);
+    revalidatePath("/");
+    const n = counts.late + counts.due_soon + counts.client_review;
+    return { ok: true, sent: true, note: `Sent to Slack: ${n} ${n === 1 ? "reminder" : "reminders"}.` };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Something went wrong" };
   }
 }
